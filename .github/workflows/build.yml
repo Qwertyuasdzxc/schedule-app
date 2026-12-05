@@ -16,18 +16,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Install Gradle
+      - name: Install Gradle and build APK
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.0-bin.zip
           unzip -q gradle-8.0-bin.zip
-          export PATH=$PWD/gradle-8.0/bin:$PATH
-          gradle wrapper
+          export GRADLE_HOME=$PWD/gradle-8.0
+          export PATH=$GRADLE_HOME/bin:$PATH
+          gradle wrapper --gradle-version 8.0
           chmod +x gradlew
-
-      - name: Build Debug APK
-        run: |
-          export PATH=$PWD/gradle-8.0/bin:$PATH
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace --info
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
