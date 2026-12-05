@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Расписание</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    min-height: 100vh;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    padding: 16px;
+  }
+  .container { width: 100%; max-width: 360px; }
+
+  .day-switcher {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    justify-content: center;
+  }
+  .day-btn {
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.6);
+    border: none;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .day-btn.active {
+    background: #4A9EFF;
+    color: #fff;
+  }
+
+  .card {
+    background: rgba(10,10,20,0.85);
+    border-radius: 20px;
+    padding: 18px 20px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .day-label {
+    color: rgba(255,255,255,0.45);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+
+  .current-row {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+  .current-info { flex: 1; }
+  .status-label { color: #4A9EFF; font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+  .lesson-name { color: #fff; font-size: 22px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
+  .lesson-time { color: rgba(255,255,255,0.45); font-size: 12px; }
+
+  .timer-wrap { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
+  .timer-wrap svg { transform: rotate(-90deg); }
+  .timer-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .no-lesson {
+    color: rgba(255,255,255,0.5);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+
+  .divider {
+    height: 1px;
+    background: rgba(255,255,255,0.08);
+    margin-bottom: 10px;
+  }
+
+  .lessons-list { display: flex; flex-direction: column; gap: 2px; }
+  .lesson-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: 10px;
+    transition: background 0.3s;
+  }
+  .lesson-row.active { background: rgba(74,158,255,0.15); }
+  .lesson-num {
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    font-weight: 700;
+    width: 14px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .lesson-row.active .lesson-num { color: #4A9EFF; }
+  .lesson-title {
+    flex: 1;
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+  }
+  .lesson-row.active .lesson-title { color: #fff; font-weight: 700; }
+  .lesson-row.past .lesson-title { color: rgba(255,255,255,0.3); text-decoration: line-through; }
+  .dot { font-size: 10px; color: #4A9EFF; font-weight: 700; }
+
+  .clock {
+    text-align: center;
+    margin-top: 10px;
+    color: rgba(255,255,255,0.3);
+    font-size: 12px;
+  }
+  .empty { color: rgba(255,255,255,0.3); font-size: 13px; text-align: center; padding: 12px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="day-switcher" id="daySwitcher"></div>
+  <div class="card">
+    <div class="day-label" id="dayLabel"></div>
+    <div id="currentBlock"></div>
+    <div class="divider"></div>
+    <div class="lessons-list" id="lessonsList"></div>
+  </div>
+  <div class="clock" id="clock"></div>
+</div>
+
+<script>
+const SCHEDULE = {
+  1: { name: "Пн", full: "Понедельник", lessons: [
+    { n:1, name:"Разговоры о важном", time:"8:00–8:40" },
+    { n:2, name:"Осн. геом.граф.к.", time:"8:50–9:30" },
+    { n:3, name:"Физкультура", time:"9:50–10:30" },
+    { n:4, name:"Проект", time:"10:50–11:30" },
+    { n:5, name:"Информатика", time:"11:50–12:30" },
+    { n:6, name:"Алг. и нач. мат.ан.", time:"12:50–13:30" },
+    { n:7, name:"Вероят. и стат.", time:"13:40–14:20" },
+  ]},
+  2: { name: "Вт", full: "Вторник", lessons: [
+    { n:1, name:"Иностранный язык", time:"8:00–8:40" },
+    { n:2, name:"Химия", time:"8:50–9:30" },
+    { n:3, name:"Геометрия", time:"9:50–10:30" },
+    { n:4, name:"Обществознание", time:"10:50–11:30" },
+    { n:5, name:"География", time:"11:50–12:30" },
+    { n:6, name:"Избр. вопросы матем.", time:"12:50–13:30" },
+    { n:7, name:"Физика", time:"13:40–14:20" },
+  ]},
+  3: { name: "Ср", full: "Среда", lessons: [
+    { n:1, name:"Физика", time:"8:00–8:40" },
+    { n:2, name:"История", time:"8:50–9:30" },
+    { n:3, name:"Обществознание", time:"9:50–10:30" },
+    { n:4, name:"Литература", time:"10:50–11:30" },
+    { n:5, name:"Физика", time:"11:50–12:30" },
+    { n:6, name:"Информатика", time:"12:50–13:30" },
+    { n:7, name:"Информатика", time:"13:40–14:20" },
+  ]},
+  4: { name: "Чт", full: "Четверг", lessons: [
+    { n:1, name:"Россия-мои горизонты", time:"8:00–8:40" },
+    { n:2, name:"Рус. язык", time:"8:50–9:30" },
+    { n:3, name:"Алг. и нач. мат.ан.", time:"9:50–10:30" },
+    { n:4, name:"Информатика", time:"10:50–11:30" },
+    { n:5, name:"Рус. яз: т. и п.", time:"11:50–12:30" },
+    { n:6, name:"Геометрия", time:"12:50–13:30" },
+    { n:7, name:"ОБЗР", time:"13:40–14:20" },
+  ]},
+  5: { name: "Пт", full: "Пятница", lessons: [
+    { n:1, name:"Рус. язык", time:"8:00–8:40" },
+    { n:2, name:"Иностранный язык", time:"8:50–9:30" },
+    { n:3, name:"Биология", time:"9:50–10:30" },
+    { n:4, name:"Литература", time:"10:50–11:30" },
+    { n:5, name:"Физкультура", time:"11:50–12:30" },
+    { n:6, name:"Физика", time:"12:50–13:30" },
+  ]},
+  6: { name: "Сб", full: "Суббота", lessons: [
+    { n:1, name:"Иностранный язык", time:"8:00–8:40" },
+    { n:2, name:"Физика", time:"8:45–9:25" },
+    { n:3, name:"Литература", time:"9:30–10:10" },
+    { n:4, name:"История", time:"10:15–10:55" },
+  ]},
+  0: { name: "Вс", full: "Воскресенье", lessons: [] },
+};
+
+function parseTime(str) {
+  const [h, m] = str.split(":").map(Number);
+  return h * 60 + m;
+}
+
+let viewDay = null;
+
+function getNow() {
+  const now = new Date();
+  return { dow: now.getDay(), min: now.getHours() * 60 + now.getMinutes(), now };
+}
+
+function getActive(lessons, nowMin, isTodayView) {
+  if (!isTodayView) return null;
+  for (const l of lessons) {
+    const [s, e] = l.time.split("–");
+    if (nowMin >= parseTime(s) && nowMin < parseTime(e))
+      return { lesson: l, type: "current", endMin: parseTime(e), startMin: parseTime(s) };
+  }
+  for (const l of lessons) {
+    const startMin = parseTime(l.time.split("–")[0]);
+    if (nowMin < startMin) return { lesson: l, type: "next", startMin };
+  }
+  return null;
+}
+
+function makeSVGCircle(progress) {
+  const r = 22, circ = 2 * Math.PI * r;
+  const dash = circ * (1 - Math.min(1, Math.max(0, progress)));
+  return `<svg width="56" height="56" style="transform:rotate(-90deg)">
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="#333" stroke-width="4"/>
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="#4A9EFF" stroke-width="4"
+      stroke-dasharray="${circ}" stroke-dashoffset="${dash}" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function render() {
+  const { dow, min, now } = getNow();
+  const displayDow = viewDay !== null ? viewDay : (dow === 0 ? 1 : dow);
+  const dayData = SCHEDULE[displayDow] || { name: "—", full: "—", lessons: [] };
+  const lessons = dayData.lessons;
+  const isTodayView = displayDow === dow;
+  const active = getActive(lessons, min, isTodayView);
+
+  // Day switcher
+  const switcher = document.getElementById("daySwitcher");
+  switcher.innerHTML = [1,2,3,4,5,6].map(d =>
+    `<button class="day-btn ${displayDow === d ? "active" : ""}" onclick="switchDay(${d})">${SCHEDULE[d].name}</button>`
+  ).join("");
+
+  // Day label
+  document.getElementById("dayLabel").textContent = dayData.full.toUpperCase();
+
+  // Current block
+  const cb = document.getElementById("currentBlock");
+  if (active) {
+    const l = active.lesson;
+    let timerLabel, progress, statusLabel;
+    if (active.type === "current") {
+      const duration = active.endMin - active.startMin;
+      const elapsed = min - active.startMin;
+      progress = elapsed / duration;
+      timerLabel = String(active.endMin - min);
+      statusLabel = `Урок ${l.n}`;
+    } else {
+      progress = 0;
+      timerLabel = String(active.startMin - min);
+      statusLabel = `До урока ${l.n}`;
+    }
+    cb.innerHTML = `<div class="current-row">
+      <div class="current-info">
+        <div class="status-label">${statusLabel}</div>
+        <div class="lesson-name">${l.name}</div>
+        <div class="lesson-time">${l.time}</div>
+      </div>
+      <div class="timer-wrap">
+        ${makeSVGCircle(progress)}
+        <div class="timer-label">${timerLabel}</div>
+      </div>
+    </div>`;
+  } else {
+    let msg = lessons.length === 0 ? "Выходной 🎉" : isTodayView ? "Уроки закончились" : "";
+    cb.innerHTML = msg ? `<div class="no-lesson">${msg}</div>` : "";
+  }
+
+  // Lessons list
+  const list = document.getElementById("lessonsList");
+  if (lessons.length === 0) {
+    list.innerHTML = `<div class="empty">Уроков нет</div>`;
+  } else {
+    list.innerHTML = lessons.map(l => {
+      const [s, e] = l.time.split("–");
+      const isActive = isTodayView && min >= parseTime(s) && min < parseTime(e);
+      const isPast = isTodayView && min >= parseTime(e);
+      return `<div class="lesson-row ${isActive ? "active" : ""} ${isPast ? "past" : ""}">
+        <span class="lesson-num">${l.n}</span>
+        <span class="lesson-title">${l.name}</span>
+        ${isActive ? '<span class="dot">●</span>' : ""}
+      </div>`;
+    }).join("");
+  }
+
+  // Clock
+  document.getElementById("clock").textContent =
+    now.toLocaleTimeString("ru-RU", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+}
+
+function switchDay(d) {
+  const { dow } = getNow();
+  viewDay = (d === (viewDay !== null ? viewDay : dow)) ? null : d;
+  render();
+}
+
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>
