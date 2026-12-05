@@ -3,6 +3,7 @@ plugins {
 }
 
 android {
+    namespace "com.schedule.widget"
     compileSdk 34
     defaultConfig {
         applicationId "com.schedule.widget"
